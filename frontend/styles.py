@@ -169,8 +169,17 @@ def load_styles():
     [data-testid="stSidebar"]{background:#0d1d11;border-right:1px solid rgba(242,245,235,.1)}
     [data-testid="stSidebar"] *{color:#f2f5eb}
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"]{color:#b7bda5;font-size:13px;letter-spacing:0}
-    [data-testid="stSidebar"] [aria-checked="true"]{background:#273f2b;border-radius:8px}
-    [data-testid="stSidebar"] [role="radiogroup"] label:hover{background:rgba(255,255,255,.07);border-radius:8px}
+    [data-testid="stSidebar"] [role="radiogroup"] label{min-height:42px;margin:3px 0;padding:0 12px;border:1px solid transparent;border-left:3px solid transparent;border-radius:10px;transition:background-color .16s var(--ease),border-color .16s var(--ease),transform .16s var(--ease)}
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover{background:#172b1b;border-color:rgba(242,245,235,.06);transform:translateX(2px)}
+    [data-testid="stSidebar"] [role="radiogroup"] label:has([aria-checked="true"]){background:linear-gradient(90deg,rgba(104,239,63,.16),rgba(104,239,63,.045));border-color:rgba(104,239,63,.15);border-left-color:#68ef3f;box-shadow:inset 0 0 0 1px rgba(104,239,63,.025)}
+    [data-testid="stSidebar"] [role="radiogroup"] label:has([aria-checked="true"]):hover{background:linear-gradient(90deg,rgba(104,239,63,.2),rgba(104,239,63,.07))}
+    [data-testid="stSidebar"] [role="radiogroup"] [role="radio"]{width:16px;height:16px;border-color:#71856d;background:#203624}
+    [data-testid="stSidebar"] [role="radiogroup"] [role="radio"][aria-checked="true"]{border-color:#68ef3f;background:#68ef3f;box-shadow:0 0 0 3px rgba(104,239,63,.13)}
+    [data-testid="stSidebar"] [role="radiogroup"] label p{font-size:14px;font-weight:450;letter-spacing:.005em}
+    [data-testid="stSidebar"] hr{margin:28px 0 22px;border-color:rgba(242,245,235,.14)}
+    [data-testid="stSidebar"] .stButton>button{min-height:44px;border-radius:999px;background:#203624;border-color:rgba(104,239,63,.32);font-weight:550}
+    [data-testid="stSidebar"] .stButton>button:hover{background:#29432d;border-color:#68ef3f;transform:translateY(-1px)}
+    [data-testid="stSidebar"] .brand{font-size:19px;font-weight:650;letter-spacing:-.025em}
     [data-testid="stMainBlockContainer"] h1,[data-testid="stMainBlockContainer"] h2,[data-testid="stMainBlockContainer"] h3,[data-testid="stMainBlockContainer"] h4{color:#f2f5eb}
     [data-testid="stMainBlockContainer"] h1{font-family:"Ozik","Lilita One","Arial Narrow",Impact,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:.98}
     [data-testid="stMainBlockContainer"] h2{font-family:"Aeonik","Inter",Arial,sans-serif;font-weight:500;letter-spacing:-.012em}
