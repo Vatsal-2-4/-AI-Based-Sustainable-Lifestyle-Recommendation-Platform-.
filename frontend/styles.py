@@ -204,8 +204,9 @@ def load_styles():
     .stButton>button,.stDownloadButton>button{min-height:44px;border-radius:999px;border:1px solid rgba(242,245,235,.18);background:#273f2b;color:#f2f5eb;font-weight:500;transition:transform .16s var(--ease),background-color .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease)}
     .stButton>button:hover,.stDownloadButton>button:hover{background:#3e5b43;border-color:#68ef3f;color:#fff;box-shadow:0 5px 16px rgba(0,0,0,.2)}
     .stButton>button:active,.stDownloadButton>button:active{transform:scale(.98)}
-    .stButton>button[kind="primary"]{background:#68ef3f;border-color:#68ef3f;color:#122314;font-weight:600}
-    .stButton>button[kind="primary"]:hover{background:#83ff60;border-color:#83ff60;color:#122314}
+    .stButton>button[kind="primary"],[data-testid="stBaseButton-primary"]{background:#68ef3f!important;border-color:#68ef3f!important;color:#122314!important;-webkit-text-fill-color:#122314!important;font-weight:700!important;opacity:1!important}
+    .stButton>button[kind="primary"] *,[data-testid="stBaseButton-primary"] *{color:#122314!important;-webkit-text-fill-color:#122314!important;opacity:1!important}
+    .stButton>button[kind="primary"]:hover,[data-testid="stBaseButton-primary"]:hover{background:#83ff60!important;border-color:#83ff60!important;color:#122314!important;-webkit-text-fill-color:#122314!important}
     button:focus-visible,[role="radio"]:focus-visible,input:focus-visible{outline:2px solid #68ef3f!important;outline-offset:2px}
     [data-testid="stTabs"] [role="tablist"]{border-color:rgba(242,245,235,.14)}
     [data-testid="stTabs"] [role="tab"]{color:#b7bda5}
