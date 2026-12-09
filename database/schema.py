@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS carbon_footprint_records (
   FOREIGN KEY(response_id) REFERENCES lifestyle_questionnaire_responses(response_id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_footprint_user_created ON carbon_footprint_records(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS footprint_factor_versions (
+  factor_version TEXT PRIMARY KEY,
+  catalogue_json TEXT NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS ai_recommendations (
   recommendation_id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
@@ -72,6 +77,7 @@ CREATE TABLE IF NOT EXISTS user_progress (
   progress_percent INTEGER NOT NULL DEFAULT 0 CHECK(progress_percent BETWEEN 0 AND 100),
   status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed','paused')),
   notes TEXT NOT NULL DEFAULT '',
+  target_date TEXT,
   started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   completed_at TEXT,
@@ -79,6 +85,13 @@ CREATE TABLE IF NOT EXISTS user_progress (
   FOREIGN KEY(recommendation_id) REFERENCES ai_recommendations(recommendation_id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_progress_user_status ON user_progress(user_id, status, updated_at DESC);
+CREATE TABLE IF NOT EXISTS action_feedback (
+  user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  action_id TEXT NOT NULL,
+  preference TEXT NOT NULL CHECK(preference IN ('Useful','Not relevant','Already doing this','Unavailable','Too costly','Too difficult')),
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1)),
+  PRIMARY KEY(user_id, action_id)
+);
 """
 
 def initialize_database():
@@ -97,3 +110,15 @@ def initialize_database():
         footprint_columns = {row["name"] for row in connection.execute("PRAGMA table_info(carbon_footprint_records)")}
         if "input_snapshot_json" not in footprint_columns:
             connection.execute("ALTER TABLE carbon_footprint_records ADD COLUMN input_snapshot_json TEXT NOT NULL DEFAULT '{}'")
+        progress_columns = {row["name"] for row in connection.execute("PRAGMA table_info(user_progress)")}
+        if "target_date" not in progress_columns:
+            connection.execute("ALTER TABLE user_progress ADD COLUMN target_date TEXT")
+        connection.execute("""CREATE TRIGGER IF NOT EXISTS prevent_duplicate_action_goal
+            BEFORE INSERT ON user_progress
+            WHEN EXISTS (
+                SELECT 1 FROM ai_recommendations incoming
+                JOIN ai_recommendations prior ON prior.user_id=incoming.user_id AND prior.action_key=incoming.action_key
+                JOIN user_progress goal ON goal.recommendation_id=prior.recommendation_id AND goal.user_id=prior.user_id
+                WHERE incoming.recommendation_id=NEW.recommendation_id AND incoming.user_id=NEW.user_id
+            )
+            BEGIN SELECT RAISE(ABORT,'A goal already exists for this action'); END""")

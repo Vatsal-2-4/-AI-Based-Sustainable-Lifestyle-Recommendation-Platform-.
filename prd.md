@@ -2,316 +2,248 @@
 
 ## AI-Based Sustainable Lifestyle Recommendation Platform
 
-**Status:** Product plan for the current academic prototype
-**Primary platform:** Python and Streamlit web application
-**Primary audience:** Indian college students and households exploring practical sustainability habits
+**Document purpose:** A practical improvement plan based on the current repository, not a description of features that are already complete.
+
+**Product:** Evergreen, a local Streamlit prototype for exploring selected lifestyle emissions, practical sustainability actions, and personal goal tracking.
+
+**Primary audience:** Indian college students and households interested in understanding everyday sustainability choices. Project evaluators and maintainers are secondary users.
+
+**Delivery constraint:** Keep the near-term work achievable for a B.Tech mini-project. Prioritize a coherent, well-evaluated core before adding categories, integrations, or generative AI.
 
 ## 1. Product summary
 
-The platform helps a person estimate selected parts of their annual lifestyle greenhouse gas footprint, understand the limitations of that estimate, find sustainable actions that fit their stated habits, and track actions they choose to try. It combines documented-factor calculations, a content-based action recommender, and SQLite persistence in a modular Streamlit application.
+Evergreen connects a lifestyle profile with a partial annualized footprint estimate, a transparent list of suggested actions, and saved goals. It uses a Streamlit interface, Python services, CSV factor and action catalogues, and a local SQLite database.
 
-The product must distinguish measured inputs, calculated estimates, qualitative recommendations, and future features. It must not present a recommendation match score as a probability, claim unverified emissions savings, or imply that a partial footprint represents a complete environmental impact.
+The next version should make the journey from profile to estimate to action feel connected, help users understand what an estimate does and does not cover, and make saved goals easier to follow. It should strengthen the quality and evaluation of recommendations without claiming that profile relevance proves environmental impact.
 
-## 2. Problem and opportunity
+## 2. Current product state
 
-People often encounter generic sustainability advice or a carbon total without a clear explanation of its sources and practical next steps. A useful student-scale product can connect a simple lifestyle profile to transparent estimates and relevant actions, while showing where data is incomplete.
+This baseline was reviewed against the application code and README. It separates existing functionality from work that remains.
 
-The project is also an opportunity to demonstrate practical software engineering and AI/ML: modular UI, input validation, documented calculations, text similarity, structured persistence, evaluation, and responsible data handling.
-
-## 3. Product goals
-
-1. Help users understand their activity inputs and the limits of the resulting estimate.
-2. Show an annual category breakdown from supported activity data and documented factors.
-3. Rank actions using the existing TF-IDF and cosine-similarity recommender, profile constraints, and catalogue metadata.
-4. Let users save, update, complete, and remove goals, with history persisted in SQLite.
-5. Make important information easy to find and use on desktop and mobile-sized screens.
-6. Keep the prototype technically manageable for a third-year B.Tech AI/ML project.
-
-## 4. Users and use cases
-
-### Primary users
-
-- **Student or individual:** wants practical actions that match their routine, budget, home, and local availability.
-- **Project evaluator:** wants to inspect the architecture, factors, recommendation method, evaluation, and working application.
-- **Project maintainer:** needs to update factors and actions with traceable sources and preserve data integrity.
-
-### Core use cases
-
-- Create an account and return to saved profile and goal data.
-- Complete or update a lifestyle questionnaire.
-- Enter activity quantities and inspect a partial annual footprint estimate.
-- Understand which categories are included and why water or waste may be displayed separately.
-- Review and save relevant actions as goals.
-- Track goal progress and compare multiple saved estimates.
-- Read the source and assumptions behind calculations and catalogue actions.
-
-## 5. Current product baseline
-
-This section describes the repository as it exists today, to distinguish implemented behavior from proposed work.
-
-| Area | Current implementation | Important limitation |
+| Area | Already implemented | Improvement opportunity |
 |---|---|---|
-| UI and navigation | Streamlit pages for Home, Login/Register, Questionnaire, Dashboard, Recommendations, Carbon footprint, Progress, and Profile | Desktop-first visual layout; responsive behavior and accessibility need hands-on review |
-| Accounts | Local SQLite user records; passwords stored as salted PBKDF2 hashes; sign-out and account deletion controls | No recovery flow, rate limiting, external identity provider, or deployment-grade session management; legacy passwordless accounts cannot sign in through the new flow |
-| Questionnaire | Collects commute, diet, home, budget, energy, waste, shopping, water-use habits, and availability preferences; saves responses | Inputs are not yet the sole source of calculator activity quantities; asking users to repeat activity data can be confusing |
-| Footprint calculator | Calculates transportation fuel combustion, grid electricity, and food emissions from CSV factors; reports water and waste as resource indicators; saves activity input snapshots | Partial categories and mixed system boundaries; no public transit, upstream fuel, detailed household allocation, or locally matched water/waste emissions factors |
-| Recommendations | Curated catalogue ranked with TF-IDF/cosine similarity, eligibility rules, and documented reranking; can save an action as a goal | Fit score is not confidence; no verified personalized kg CO₂e savings are available |
-| Dashboard | Reads saved estimates, goals, and recommendations; avoids invented scores and savings | No defined sustainability score or comprehensive time-series analysis |
-| Progress | Persists goal progress and displays a trend after multiple saved estimates | Trend can be misleading when factors or user input methods differ; no periodic reminders or evidence of actual behavior change |
-| Persistence | SQLite stores users, questionnaire responses, estimates, recommendations, and progress | Local single-file database; no export/delete controls or backup workflow in the UI |
-| Evaluation | Small hand-labeled recommender scenario set and repeatable smoke checks | Evaluation is not a user study and does not establish population-level relevance |
+| Navigation and onboarding | Streamlit pages for Home, account access, Questionnaire, Dashboard, Carbon footprint, Recommendations, Progress, and Profile; Home offers a context-aware next step | Confirm that first-time users understand the order and can resume after leaving a step; review layouts on narrow screens and with a keyboard |
+| Accounts and privacy controls | Local SQLite accounts, password hashing, sign-out, account deletion, JSON export, account-only SQLite backup, previewable restores, and confirmed demo reset | Account recovery remains unavailable. Explain local storage before collecting real study data. |
+| Lifestyle profile | Saves commute, diet, housing, budget, energy, waste, shopping, water-use preferences, and availability constraints | Make unknown answers and optional fields clear; avoid asking users for the same information twice |
+| Footprint estimate | Calculates annualized fuel-combustion CO₂, grid-electricity CO₂, and food life-cycle CO₂e; shows water and waste as physical indicators; saves input snapshots and a factor version | The result is intentionally partial and combines different factor boundaries; better communicate coverage, input freshness, and uncertainty |
+| Profile-to-calculator handoff | Saved monthly electricity is prefilled; other activity amounts are not inferred from qualitative answers | Explain which value was prefilled and how to update it; decide whether a small number of additional activity quantities belong in onboarding or only the calculator |
+| Recommendations | Curated action catalogue, eligibility filtering, TF-IDF/cosine similarity, documented reranking, match explanations, source links, cost/effort tiers, and goal saving | The evaluation set is small and manually labeled; users cannot give structured relevance feedback or easily narrow results |
+| Goals and progress | Goals can be updated, paused, completed, and removed; dashboard and progress pages use saved records; estimate trends require compatible records | Add lightweight planning and check-ins; distinguish a user's reported activity from verified environmental outcomes |
+| Data and evaluation | SQLite schema with additive migrations; smoke and data/recommender tests; offline ranking metrics on a small scenario set | Improve catalogue/factor data validation and evaluation coverage; document reproducible results and limitations for the project presentation |
 
-### Implemented from this PRD
+### Existing capabilities to preserve
 
-- Home directs first-time users to the questionnaire; new registrations continue to the questionnaire, and saving offers a direct path to the calculator.
-- Home now has interactive “Get started,” “How it works,” and “Data and privacy” views, with direct task navigation.
-- Saved questionnaire electricity pre-fills the calculator. Other activity quantities are never inferred from commute distance or qualitative answers.
-- Each new estimate stores the input snapshot needed to reload calculator entries. Trend charts compare only estimates with the same factor set and supported input-snapshot format.
-- Dashboard lets users select a saved estimate, inspect one category and its scope, view compatible history, and update or complete active goals inline.
-- Recommendation cards identify their applicability rule and source, label relevance as profile fit, and state that quantified savings are not available. Actions already in a user's goals cannot be added a second time.
-- Sidebar account controls include sign-out. Profile includes JSON export and confirmed account/data deletion.
-- Shared styling now includes responsive spacing and visible keyboard-focus treatment; actual device/browser accessibility review remains to be performed.
-- Page-level failures use concise messages while diagnostics are written to the application log.
+- Keep the footprint clearly labeled as a partial estimate. Keep water and waste outside the CO₂e total until defensible, locally relevant factors and inputs are available.
+- Continue labeling recommendation scores as profile relevance, not confidence, quality, or emissions savings.
+- Keep user data scoped to the signed-in account. Preserve JSON export, SQLite backup, account deletion, and the demo reset confirmation.
+- Continue comparing only compatible saved estimates and explaining that snapshots are estimates, not measured annual emissions.
+- Keep deterministic explanations and the local-first architecture as the default for the academic demo.
 
-The feature roadmap below remains a plan. In particular, action feedback learning, scenario comparison, goal target dates/reminders, PDF reporting, regional factors, localization, and optional LLM explanations have not been implemented.
+## 3. Problem and opportunity
+
+The app already has the main building blocks, but a user may still experience them as separate tasks: entering a lifestyle profile, re-entering activity data, interpreting a mixed-scope estimate, choosing from ranked actions, and remembering to revisit a goal. The product opportunity is to reduce this friction and make the evidence behind each screen easier to understand.
+
+The academic opportunity is to show a complete, responsible AI/ML workflow: curated data with sources, transparent ranking, meaningful evaluation limits, validated calculations, persistent user flows, and a small usability review.
+
+## 4. Product goals
+
+1. Help a first-time user move from the Home page to a saved estimate and a relevant action without developer guidance.
+2. Make each estimate's inputs, included categories, factor version, and limitations understandable at the point of use.
+3. Reduce repeated entry without making unsupported assumptions about a user's activity.
+4. Help users choose and revisit achievable goals while keeping reported progress separate from verified impact.
+5. Make the recommender and its catalogue more useful through better evaluation and optional user feedback.
+6. Keep the next release small enough to implement, explain, and demonstrate reliably.
+
+## 5. Users and key journeys
+
+### Primary user: student or individual
+
+Wants to explore practical changes that fit their commute, home, budget, and local options. They may not know exact activity amounts and need clear units, optional answers, and honest limitations.
+
+### Secondary user: project evaluator
+
+Wants to understand the current architecture, calculation boundaries, recommendation method, evaluation evidence, and what is intentionally out of scope.
+
+### Secondary user: project maintainer
+
+Needs to update action and factor data without losing source traceability or breaking existing database records.
+
+### Target journey
+
+1. The user opens Home and understands that the app provides a partial estimate and stores data locally.
+2. The user completes or edits a short lifestyle profile, with unknown or skipped answers where practical.
+3. The calculator shows any prefilled value and its source, accepts activity quantities with clear time units, and saves a dated estimate.
+4. The result explains included categories, separately reported indicators, factor sources, and important exclusions.
+5. Recommendations show why an action may fit, what constraints apply, and where it came from. The user can save or dismiss an action.
+6. The user adds a goal, records a simple check-in, and sees the saved state on the dashboard.
 
 ## 6. Product principles
 
-- **Explain the estimate:** show units, included categories, source geography/year, and assumptions close to the result.
-- **Be honest about uncertainty:** use “estimate” and avoid implying verified reductions or complete coverage.
-- **Make actions feasible:** account for transport access, home constraints, budget, and user preferences.
-- **Give users control:** allow skipping unknown answers, editing inputs, and choosing whether to save an action.
-- **Keep the experience calm:** make one useful next step clear instead of filling the screen with scores and charts.
-- **Protect personal data:** collect only what is needed, explain local storage, and provide a practical way to delete or export it.
+- **Show the boundary:** identify included and excluded categories beside the result.
+- **Make no hidden assumptions:** distinguish entered, prefilled, missing, and estimated values.
+- **Keep relevance distinct from impact:** a well-matched action is not proof of a particular emissions reduction.
+- **Respect uncertainty:** let users skip what they do not know and avoid false precision.
+- **Give users control:** make editing, exporting, and deleting their local data understandable.
+- **Prefer evidence over feature count:** add data or model complexity only when it can be sourced and evaluated.
 
-## 7. Proposed features and priorities
+## 7. Prioritized improvement roadmap
 
-Priorities are ordered for a mini-project delivery. P0 improves correctness and clarity in the existing flow; P1 adds useful capabilities; P2 is optional if time permits.
+### P0 — Improve the core journey and trust
 
-### P0 — Make the existing experience coherent and trustworthy
+1. **Clarify estimate coverage.** On the saved result and dashboard, display which emissions categories were included, which indicators are reported separately, the estimate date, and the factor-set version. Use a concise scope note near the total.
+2. **Improve calculator handoff.** Label the prefilled electricity value as coming from the saved profile, show when that profile was last saved where available, and make editing straightforward. Keep fuel and food quantities blank unless the user entered them; do not infer them from commute or diet selections.
+3. **Make missing data understandable.** Let users tell the difference between zero activity, an unanswered input, and an optional category they chose not to enter. Ensure saved snapshots preserve enough information to interpret those cases.
+4. **Polish the primary journey.** Review Home, questionnaire, calculator, recommendations, and goal saving at laptop, tablet, and phone widths. Check keyboard access, focus visibility, contrast, chart alternatives, form labels, and clear empty/error/success states.
+5. **Strengthen the demo and project evidence.** Add a concise architecture and data-flow view, document how to reproduce calculation and recommender results, and prepare a seeded demo path that clearly identifies demo data.
 
-1. **Guided first-use flow:** welcome → privacy/estimate note → questionnaire → calculator → recommendations. Preserve the ability to skip and use sidebar navigation.
-2. **Questionnaire-to-calculator connection:** prefill supported calculator fields from saved profile information. Ask only for quantities that the questionnaire does not collect. Clearly identify prefilled values and let users edit them.
-3. **Estimate completeness indicator:** show included categories, categories not yet covered, missing inputs, factor set, and last calculation date with every saved estimate.
-4. **Comparable estimate history:** show a trend only when estimates use compatible factor versions and comparable inputs. Otherwise explain the difference and show individual records without a connected trend line.
-5. **Recommendation action details:** provide a short “Why this fits” explanation, eligibility conditions, source link, effort, cost tier, and an explicit note that no quantified savings are currently estimated.
-6. **Account and profile controls:** add sign out, a clear demo/registered-account label, and helpful handling of legacy accounts without passwords. Never silently switch a user to a different profile.
-7. **Data management:** allow account/profile deletion with confirmation and provide a downloadable copy of questionnaire responses, estimates, and goals.
-8. **Form and error states:** preserve entered values after validation failures, identify the field that needs attention, and provide retry guidance without exposing stack traces or database internals.
+### P1 — Improve recommendations and goal follow-through
 
-### P1 — Improve personalization and follow-through
+1. **Add useful catalogue controls.** Let users filter by category and optionally sort by effort or cost while retaining the current relevance order as the default.
+2. **Capture lightweight action feedback.** Allow “useful,” “not relevant,” or “already doing this.” Persist the response and offer a dismiss/hide action. Treat feedback as user preference data, not ground-truth labels or automatic model training.
+3. **Improve the evaluation set.** Add diverse, clearly documented profile scenarios; review expected action labels; report scenario count and per-scenario results with aggregate metrics. Consider a small consented usability review to learn whether users understand and value the ranked actions.
+4. **Add simple goal planning.** Support an optional target date and short check-in note, and make pause/resume easy. Show user-reported progress only; do not convert completion into avoided emissions.
+5. **Add action alternatives.** When the user says an action is unavailable, too costly, or too difficult, surface another catalogue action in the same category that better fits the stated constraint.
+6. **Improve profile flexibility.** Allow unknown answers for nonessential questionnaire fields and clearly separate preference questions from quantities used in calculations.
 
-1. **Recommendation feedback:** let users mark an action “relevant,” “not for me,” or “already doing this.” Use this feedback to improve session ranking without claiming model learning until evaluation supports it.
-2. **Alternative actions:** for an unavailable, costly, or difficult action, show a lower-cost or easier catalogue alternative in the same category.
-3. **Goal planning:** let a user set a target date and a simple weekly/monthly check-in, pause a goal, and add an optional note.
-4. **Scenario planner:** allow side-by-side comparison of a small number of user-editable activity scenarios (for example, electricity use before/after). Label these as hypothetical estimates; do not count them as achieved progress.
-5. **Category guidance:** add concise category explanations and “what you can change” links from the footprint chart to relevant actions.
-6. **Factor transparency panel:** show factor name, value, unit, source, geography, reference year, and limitations in a compact, consistent detail view.
-7. **Optional report export:** create a local PDF or CSV summary containing input date, factor version, category results, assumptions, and selected goals.
+### P2 — Expand only with evidence and time
 
-### P2 — Extend only when evidence and project time support it
+1. **Add a portable summary.** Offer an optional CSV or PDF report with the saved inputs, result scope, factor set, sources, and saved goals.
+2. **Research regional factors.** Add city/state-specific values only when authoritative data, geography, year, and system boundary are documented and maintainable.
+3. **Investigate more categories.** Assess public transit, household fuels, water, and waste pathways separately. Add a category only when useful user inputs and defensible factors are available.
+4. **Consider localization.** Translate the onboarding and core action text after terminology review with intended users.
+5. **Consider reminders or an admin editor** only if the project becomes a sustained deployment with a clear owner and maintenance plan.
 
-1. **More regional factors:** add city/state or more locally relevant datasets when authoritative factors are available and documented.
-2. **More activity categories:** investigate housing fuels, public transport, additional food groups, and waste pathways; add them only with sufficiently reliable factors and user inputs.
-3. **Localization:** translate key onboarding and action copy into selected Indian languages after terminology review.
-4. **Optional reminders:** opt-in local or email reminders for goal check-ins, with easy disable controls.
-5. **Admin catalogue editor:** provide a maintainer workflow to validate action metadata, sources, and review dates before publication.
-6. **Grounded language explanations:** consider an LLM only if API secrets, privacy implications, output checks, fallback behavior, and demo cost are all addressed. Deterministic explanations are sufficient for the core project.
+## 8. Feature requirements
 
-## 8. Improvements to existing features
+### 8.1 Profile and calculator handoff
 
-### Home and onboarding
+- The calculator may prefill only values explicitly collected and saved in the lifestyle profile.
+- Every prefilled value is visibly labeled and can be edited without changing the saved questionnaire answer unless the user edits that profile separately.
+- Qualitative answers such as diet pattern or commute mode are not silently translated into quantitative emissions.
+- Numeric inputs have clear units and time periods, bounds where justified, and a plain-language explanation.
+- The user can save a new estimate without overwriting prior snapshots.
+- The UI distinguishes zero, unanswered, and not-applicable states wherever the data model supports that distinction.
 
-- State the product’s purpose in one sentence and distinguish estimates from verified measurements.
-- Use a primary call to action (“Build my profile”) and a secondary one (“Explore the demo”).
-- Show the three-step journey and disclose that data is stored locally in SQLite.
-- Remove sample-value wording where the page uses real saved data; identify any example content explicitly.
+### 8.2 Estimate result and history
 
-### Registration and sign-in
+- Each result states that it is a partial annualized estimate and shows the emissions categories included.
+- Water and waste remain separate physical indicators unless their calculation basis is extended with suitable factors.
+- The result exposes factor version and links to factor sources and scope notes.
+- Saved records preserve the input snapshot and the factor version needed to interpret a later comparison.
+- A trend is shown only for compatible estimates; incompatible records remain individually viewable with an explanation.
+- Any comparison describes changes between estimates, not verified real-world emissions reductions.
 
-- Explain password requirements before submission and keep the confirmation field only for registration.
-- Provide show/hide password controls, field-level validation, and a generic incorrect-credentials message.
-- Add a sign-out control and clear the in-memory profile cache on account change.
-- State plainly that account recovery is not available in this academic prototype. Do not call local authentication production-ready.
-- Add a confirmation dialog before deleting an account and associated records.
+### 8.3 Recommendations and catalogue
 
-### Lifestyle questionnaire
+- Each action has a stable ID, category, plain-language description, applicability/eligibility rule, effort and cost tier, source URL, and source name.
+- Recommendations continue to show why they matched and label any score as profile relevance.
+- Filters and feedback do not imply that scores are calibrated probabilities or that actions have quantified savings.
+- Catalogue rows with missing IDs, malformed values, or missing sources are identified before publication or evaluation.
+- Any future quantitative savings feature requires its own documented baseline, assumptions, factors, uncertainty, and validation.
 
-- Break the form into short steps: location and transport; home and energy; food and waste; budget and preferences.
-- Add a progress indicator, “Back,” “Continue,” and “Save for later” behavior while preserving current answers.
-- Put units and examples next to numeric inputs; validate plausible ranges and explain why a value is needed.
-- Allow “Not sure” for answers the recommendation model can safely handle as unknown.
-- On save, summarize what was saved and link to the next useful step.
+### 8.4 Goals and personal data
 
-### Carbon footprint calculator
+- Users can add, update, pause/resume, complete, and remove their own goals.
+- Optional dates and check-in notes are clearly user-entered and do not imply verified action.
+- Saved goals remain associated with the correct account after app reruns and sign-in.
+- Export, backup, deletion, and demo reset controls explain which records are affected before the action is taken.
+- Restore JSON exports or SQLite account backups after showing a preview for the signed-in account. Skip duplicates and keep existing account credentials.
 
-- Group inputs by category with clear time bases such as litres/month, kWh/month, and kg/week.
-- Prefill only values directly supported by the saved questionnaire; never infer vehicle fuel from commute distance without an explicit vehicle/fuel assumption.
-- Explain that zero means “no amount entered” where appropriate.
-- Put the partial-total label, included categories, and limitations next to the headline number.
-- Use a bar chart for category comparisons; keep the table available for exact values and accessible alternatives.
-- Separate water and waste indicators from emissions and retain their data when saving an estimate so users can compare resource use later.
-- Show a “Save estimate” confirmation and the factor version used. Avoid silently overwriting earlier records.
+## 9. Non-functional requirements
 
-### Recommendations
+- **Usability:** A first-time user can complete the target journey without help.
+- **Accessibility:** Primary flows support keyboard navigation, visible focus, readable contrast, clear labels, and a non-chart text/table alternative.
+- **Responsive layout:** Core content remains usable at phone, tablet, and laptop widths.
+- **Privacy:** Explain local SQLite storage. Keep all account records user-scoped. Do not collect information that is unnecessary for the stated use.
+- **Security:** Retain password hashing and parameterized, user-scoped data access. Do not present local prototype authentication as suitable for public deployment without additional security review.
+- **Reliability:** Database schema changes remain additive and preserve existing user records. Errors shown to users do not expose SQL, stack traces, or sensitive file paths.
+- **Reproducibility:** Document commands and data versions needed to repeat calculation and recommender evaluation.
+- **Maintainability:** Factor and action records remain traceable to sources and are checked for required fields before use.
 
-- Sort action cards by a visible and understandable relevance rank while allowing category filters.
-- Keep the match explanation, source, applicability, effort, and cost tier in a predictable location on each card.
-- Use a progress bar only if accompanied by a label that says it is a profile match score, not confidence or impact.
-- Disable or change the Add goal button after an action is saved, and show a direct link to that goal.
-- Provide empty/error states if no action is eligible or if the catalogue cannot load.
+## 10. Success measures and acceptance criteria
 
-### Dashboard and progress
-
-- Use one primary metric: the latest saved partial annual estimate, or a clear prompt to calculate one.
-- Show category contributions, estimate date, factor version, and comparability warning where needed.
-- Keep goal counts and “next action” cards tied to SQLite records; do not show unsupported savings or sustainability scores.
-- Use an empty-state trend message until enough compatible records exist.
-- In progress tracking, make status and progress understandable together; provide undo or confirmation for destructive actions.
-
-### Profile
-
-- Distinguish saved account details from questionnaire answers and offer clear edit actions.
-- Show data export and delete controls with plain-language explanations.
-- Avoid describing persisted fields as temporary session data.
-
-## 9. UI/UX direction
-
-### Navigation and page structure
-
-- Keep a compact sidebar with Home, Dashboard, Questionnaire, Calculator, Recommendations, Progress, and Profile.
-- Group account actions separately at the bottom of the sidebar; show the current account name and a sign-out control.
-- On narrow screens, prioritize a collapsible navigation and a single-column content layout.
-- Use consistent page titles, one-sentence descriptions, and a visible primary action per page.
-
-### Visual system
-
-- Retain the existing green, white, and light-neutral palette, with dark text and sufficient contrast.
-- Use one type scale, spacing scale, button style, card radius, border treatment, and icon style across pages.
-- Reserve saturated green for primary actions and meaningful positive states; do not use color alone to communicate status.
-- Avoid decorative metric cards for values that are not defined or calculated.
-- Keep charts simple, labeled, and paired with tables or text summaries.
-
-### Accessibility and responsive behavior
-
-- Check contrast for text, tags, chart labels, and disabled controls.
-- Ensure keyboard users can reach every control and see focus indicators.
-- Add descriptive labels and help text; avoid relying on placeholder text as the only label.
-- Use plain language, readable font sizes, and short paragraphs.
-- Test layouts at laptop, tablet, and phone widths; prevent charts and tables from requiring horizontal scrolling where practical.
-- Provide non-color signals for selected, completed, invalid, and warning states.
-
-### Common interaction states
-
-Every data-backed page should define:
-
-- **Loading:** explain what is being loaded if the operation is noticeable.
-- **Empty:** explain why no data is shown and offer one next action.
-- **Success:** confirm the saved item and provide a next step.
-- **Validation error:** keep the user's values and point to the correction.
-- **System error:** give a concise recovery action and avoid displaying raw exceptions or sensitive paths.
-
-## 10. Functional requirements
-
-- **FR1 — Account:** create an account with validated email and password; authenticate with a stored password hash; sign out; keep user-specific data isolated; communicate unsupported recovery for this prototype.
-- **FR2 — Profile:** save and reload questionnaire responses by user; support editing without losing previous answers on validation errors.
-- **FR3 — Calculator:** calculate annual transport fuel, electricity, and supported food emissions from documented factors; report water and waste separately unless reliable factors are added; persist the inputs, breakdown, factor version, and date needed to interpret the estimate.
-- **FR4 — Estimate explanation:** show total, category values, units, factors, sources, limitations, and excluded categories alongside each result.
-- **FR5 — Recommendation catalogue:** load stable action IDs, category, description, match terms, eligibility, effort/cost tiers, source, and review metadata; reject incomplete or invalid entries.
-- **FR6 — Recommendation ranking:** use the current content-based method and eligibility rules; expose profile fit as a relevance score only; avoid quantified savings unless backed by a separate documented method.
-- **FR7 — Goals:** add, update, pause, complete, and remove user-owned goals; prevent cross-user links; show the persisted state after rerun or sign-in.
-- **FR8 — Dashboard:** display the latest saved estimate, category breakdown, goals, and saved recommendations; show useful empty states instead of placeholders.
-- **FR9 — History:** compare only compatible estimates; identify changed factor versions or input scope before showing a trend.
-- **FR10 — Data controls:** provide export and deletion flows with confirmation and safe handling of linked records.
-- **FR11 — Navigation:** allow access to each page from a consistent navigation system; keep page selection stable across reruns and account changes.
-- **FR12 — Feedback:** record optional action feedback without treating it as model ground truth until evaluated.
-
-## 11. Non-functional requirements
-
-- **Usability:** a first-time user should be able to reach a saved estimate and a recommendation without instructions from the developer.
-- **Performance:** initial page and recommender should feel responsive for the current small local dataset; provide clear feedback if an operation takes more than a brief moment.
-- **Reliability:** database operations should commit or roll back atomically; schema updates must preserve existing records.
-- **Security:** use parameterized SQL, password hashing, generic login errors, input bounds, user-scoped queries, and no secrets in source control. Public deployment requires additional review and controls.
-- **Privacy:** collect only necessary information, explain local storage, and support export/deletion before collecting real user-study data.
-- **Accessibility:** usable keyboard navigation, sufficient contrast, descriptive labels, and charts with text/table alternatives.
-- **Reproducibility:** version factor sets and recommendation catalogue data; evaluation should be repeatable from repository commands.
-- **Transparency:** distinguish profile relevance, hypothetical scenarios, and measured progress; never imply that user-entered estimates are verified reductions.
-
-## 12. Success measures and acceptance criteria
+Measure the next version with a small, documented project evaluation. Do not invent targets before a baseline is collected.
 
 ### Product measures
 
-- Questionnaire completion rate and median completion time in a small consented usability test.
-- Percentage of users who understand which categories are included in the estimate after viewing the result.
-- Recommendation usefulness rating and percentage of users who save at least one action.
-- Goal progress update and completion rates, interpreted as engagement rather than verified environmental impact.
-- Number of catalogue actions with current source, applicability, and review metadata.
+- Percentage of observed first-time users who reach a saved estimate and a saved goal without developer help.
+- Whether users can correctly identify which emissions categories are included and which are excluded after seeing the result.
+- Whether users can identify a prefilled input and change it before saving an estimate.
+- Action usefulness feedback and the share of users who save at least one suggested action.
+- Goal check-in activity, interpreted as engagement rather than environmental impact.
 
-### Engineering acceptance criteria
+### Release acceptance criteria
 
-- All DB CRUD and account isolation checks pass against a temporary database.
-- Calculator outputs match independently hand-calculated reference profiles within a documented rounding tolerance.
-- Existing recommender evaluation runs and reports ranking metrics without errors; results are described as scenario-label evaluation, not population truth.
-- Users can register, sign in, navigate all pages, save a profile, calculate/save an estimate, save a goal, and see the saved state after rerun.
-- Dashboard and progress contain no fabricated personal metrics; empty states appear when the user has no saved data.
-- Keyboard and narrow-screen checks cover the primary user journey.
-- No page shows raw stack traces, SQL, or file paths for routine user-facing errors.
+- Profile-derived calculator values are visibly identified; unsupported activity quantities are never inferred.
+- A saved estimate can be interpreted from its result page or saved record: input snapshot, included categories, factor version, and scope note are available.
+- Water and waste are not silently added to the CO₂e total.
+- Existing account isolation, export, backup, delete, and compatible-trend behavior remains intact.
+- Recommender output continues to show source and match rationale, and does not present relevance as confidence or savings.
+- Recommendation evaluation output includes the dataset size and known limits in the accompanying project documentation.
+- A short responsive and keyboard review covers the target journey.
+- At least a small usability review records participant/task count, observations, and the resulting product changes before user research is presented as representative.
 
-## 13. Data and calculation policy
+## 11. Data and calculation policy
 
-- Every factor must record a stable ID, value, unit, source, source URL, geography, reference year, and known limitations.
-- Keep source factors and transformations documented; record a factor-set version on every saved estimate.
-- Do not combine categories into one total if the system boundaries are materially incompatible without clearly labeling the total as partial and mixed-boundary.
-- Keep water use and waste mass as non-GHG indicators until suitable locally matched factors and disposal-path inputs are available.
-- Action savings require a separate documented calculation method and explicit baseline/behavior assumptions. Catalogue impact tiers alone are not numeric savings.
-- Recommender evaluation labels should be reviewed and expanded; report sample size and evaluation limits with metrics.
+- Store stable factor IDs with values, units, sources, geography, reference year, and known limitations.
+- Version factor sets and retain the version used by each saved estimate.
+- Document transformations from source units to application units.
+- Keep categories with materially different boundaries clearly separated or label the sum as partial and mixed-boundary.
+- Do not treat water volume or waste mass as greenhouse gas emissions without a supported factor and pathway assumptions.
+- Keep qualitative recommendation tiers separate from numeric savings estimates.
+- State that the profile-based ranking and small hand-labeled evaluation set do not establish real-world population performance.
 
-## 14. Delivery roadmap
+## 12. Delivery plan
 
-### Phase 1 — Trustworthy core and UI polish
+**Implementation status.** The app now distinguishes blanks from reported zeroes, labels prefilled electricity, shows estimate coverage, and archives the factor details used for new estimates. The dashboard and calculator provide a table alternative for the category chart. Recommendation filters, saved feedback, alternatives, goal dates and notes, the CSV summary, and the seeded demo are implemented. The offline evaluation compares the TF-IDF and rules-only rankers across 20 scenarios, including audits of unsuitable and repetitive actions. Candidate factor sources and the inputs needed to use them are documented in [the dataset guide](dataset/README.md).
 
-- Fix questionnaire/calculator handoff and persistence of calculator activity inputs.
-- Improve account/session handling, sign out, legacy-account messaging, and user-facing errors.
-- Implement responsive page layouts, shared components, empty/loading/success states, and accessibility checks.
-- Validate calculations with hand-calculated cases and add repeatable tests.
+The live keyboard and responsive review and the consented participant study are open release checks. Regional and new activity factors depend on validating the calculation boundary and source data. Localization, reminders, and an admin editor depend on the review and ownership conditions listed in P2.
 
-### Phase 2 — Useful personalization and history
+### Phase 1 — Trustworthy core
 
-- Improve action cards, category filters, alternatives, and user feedback.
-- Compare compatible estimates and show factor/input changes clearly.
-- Add goal target dates, check-ins, export, and data deletion.
-- Run a small consented usability study with students; revise language and flows from findings.
+- Improve the profile-to-calculator handoff and input-state clarity.
+- Make estimate coverage and factor provenance easy to find on saved results and history.
+- Review the core journey for keyboard use, contrast, and narrow screens.
+- Update the academic demo materials with current architecture, dataset limits, and reproducible evaluation instructions.
 
-### Phase 3 — Evidence-based expansion
+### Phase 2 — Follow-through and recommendation quality
 
-- Research additional regional activity factors and action savings.
-- Add categories only after documenting factors and input requirements.
-- Consider localization, reminders, and grounded AI explanations if they have clear value and safe implementation plans.
+- Add recommendation filters and lightweight feedback.
+- Expand and review scenario-based recommender evaluation.
+- Add optional goal dates and user-entered check-in notes.
+- Conduct a small usability review and prioritize changes from observed friction.
 
-## 15. Out of scope for the near-term mini project
+### Phase 3 — Evidence-led expansion
 
-- Automated purchasing, offsets, or carbon-neutrality claims.
-- Social leaderboards or public sharing by default.
-- Bank, utility, transport, or shopping account integrations.
-- Predictive impact claims derived only from the content recommender.
-- A public multi-tenant deployment without a separate security, privacy, and operations review.
+- Research a report export and additional regional/activity data.
+- Add new categories only after documenting data quality, inputs, and calculation scope.
+- Revisit deployment, localization, and reminders only if there is a clear ongoing owner.
 
-## 16. Key risks and mitigations
+## 13. Out of scope for the next release
+
+- Public multi-user hosting without separate security, privacy, and operations work.
+- Automated offsets, purchasing, carbon-neutral claims, or verified reduction claims.
+- Social leaderboards or public sharing enabled by default.
+- Integrations with utility, transport, banking, or shopping accounts.
+- LLM-generated recommendations or explanations as a substitute for sourced catalogue content.
+- New footprint categories added solely to increase the headline total's apparent completeness.
+
+## 14. Risks and mitigations
 
 | Risk | Mitigation |
 |---|---|
-| Partial or geographically mismatched factors produce misleading totals | Label scope, factor geography/year, and excluded categories next to estimates |
-| Repeated or inconsistent activity inputs confuse users | Prefill supported profile values, identify their source, and let users edit them |
-| Recommendation fit is misread as impact or confidence | Label the score as profile relevance and do not present unsupported savings |
-| Trend compares unlike estimates | Compare only compatible scope/factor versions and annotate differences |
-| Personal data is exposed or stranded | User-scoped queries, password hashes, export/delete, backups, and clear prototype security limits |
-| Too much scope for a mini project | Deliver P0 first; defer optional AI, regional expansion, and reminders until the core is evaluated |
+| Users interpret a partial estimate as a complete personal footprint | Keep scope and exclusions next to the headline estimate and in exports |
+| Prefilled or inferred values create false precision | Prefill only directly collected values, label their origin, and allow editing |
+| Relevance feedback is mistaken for model ground truth | Store feedback as preference data and describe evaluation separately |
+| A completed goal is interpreted as measured climate impact | Label progress as user-reported activity and avoid automatic savings claims |
+| New factors become stale or cannot be compared with historical estimates | Version factor sets and surface version changes in comparisons |
+| Feature scope exceeds project time | Deliver Phase 1 first and defer evidence-dependent extensions |
+| Local account data is mistaken for a production-secure service | State the local prototype boundary and require a separate deployment review |
 
-## 17. Open decisions
+## 15. Open decisions
 
-1. Which authoritative sources and update schedule should govern each future factor set?
-2. Should first use start in guest/demo mode or require account creation before saving?
-3. What exact activity inputs can be safely prefilled from the questionnaire without unsupported assumptions?
-4. Which categories have enough India-relevant data to expand next?
-5. Which screen sizes and language requirements are expected for the project demonstration?
-6. Is report export required for the academic evaluation, and should it be PDF, CSV, or both?
+1. What devices and screen widths will project evaluators use for the demonstration?
+2. Should the next academic deliverable emphasize improving the product journey, recommender evaluation, or both?
+3. Which profile fields should be optional or support “not sure” without weakening recommendation eligibility?
+4. Is a PDF/CSV summary required by the evaluation rubric, or should that remain a later enhancement?
+5. Is there a planned consented usability review, and who will maintain the factor and action sources afterward?

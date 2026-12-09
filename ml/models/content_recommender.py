@@ -30,14 +30,20 @@ def load_catalogue(path=CATALOGUE_PATH):
     missing = REQUIRED_COLUMNS.difference(frame.columns)
     if missing:
         raise ValueError(f"Action catalogue missing columns: {', '.join(sorted(missing))}")
+    if frame.empty or any(frame[column].astype(str).str.strip().eq("").any() for column in REQUIRED_COLUMNS):
+        raise ValueError("Action rows must have values in all required columns")
+    if not frame["source_url"].str.match(r"https?://[^\s/]+(?:/[^\s]*)?$").all():
+        raise ValueError("Actions must link to a valid HTTP or HTTPS source")
+    if any(not frame[column].isin(IMPACT_ORDER).all() for column in ("impact_tier","cost_tier")):
+        raise ValueError("Action impact and cost tiers must be low, medium, or high")
     unknown_eligibility = set(frame["eligibility"].astype(str).str.strip()) - SUPPORTED_ELIGIBILITY
     if unknown_eligibility:
         raise ValueError(f"Unsupported action eligibility rule(s): {', '.join(sorted(unknown_eligibility))}")
     frame["difficulty"] = pd.to_numeric(frame["difficulty"], errors="raise")
     if frame["action_id"].duplicated().any():
         raise ValueError("Action IDs must be unique")
-    if not frame["difficulty"].between(1, 5).all():
-        raise ValueError("Action difficulty must be between 1 and 5")
+    if not (frame["difficulty"].between(1, 5) & frame["difficulty"].mod(1).eq(0)).all():
+        raise ValueError("Action difficulty must be a whole number between 1 and 5")
     frame["document"] = frame.apply(lambda row: preprocess_text(" ".join(str(row[col]) for col in ("category","title","description","match_terms"))), axis=1)
     return frame
 
@@ -167,14 +173,15 @@ def _matched_habits(profile, category):
             details.append("You shop in person" if profile["shops_in_person"] else "You do not usually shop in person")
     return details or [f"General sustainable-lifestyle profile signals for {category.lower()}"]
 
-def recommend(profile, top_n=6, catalogue=None):
+def recommend(profile, top_n=6, catalogue=None, *, use_text=True):
     """Return personalized actions, ranked by profile-item TF-IDF cosine similarity.
 
     Cosine similarity is the principal ranking signal. Small transparent boosts
     use explicit category activity, feasibility, and catalogue impact tier. These
     scores indicate text/profile match, not measured emissions reductions.
     """
-    top_n=max(1,min(int(top_n),30))
+    if top_n is not None:
+        top_n=max(1,min(int(top_n),30))
     frame=(catalogue.copy() if catalogue is not None else load_catalogue())
     if "document" not in frame:
         frame["document"]=frame.apply(lambda row: preprocess_text(" ".join(str(row.get(col,"")) for col in ("category","title","description","match_terms"))),axis=1)
@@ -183,10 +190,12 @@ def recommend(profile, top_n=6, catalogue=None):
         profile_text="sustainable lifestyle household daily habits environment"
     eligible=frame[frame.apply(lambda row:_eligible(row,profile),axis=1)].copy()
     if eligible.empty: return []
-    # Fit on the action descriptions and this user's current profile query.
-    vectorizer=TfidfVectorizer(ngram_range=(1,2),sublinear_tf=True,stop_words="english")
-    matrix=vectorizer.fit_transform([*eligible["document"].tolist(),profile_text])
-    similarities=cosine_similarity(matrix[-1],matrix[:-1]).ravel()
+    similarities=np.zeros(len(eligible))
+    if use_text:
+        # Fit on the action descriptions and this user's current profile query.
+        vectorizer=TfidfVectorizer(ngram_range=(1,2),sublinear_tf=True,stop_words="english")
+        matrix=vectorizer.fit_transform([*eligible["document"].tolist(),profile_text])
+        similarities=cosine_similarity(matrix[-1],matrix[:-1]).ravel()
     category_relevance=_category_relevance(profile)
     ranked=[]
     for (_,row),similarity in zip(eligible.iterrows(),similarities):

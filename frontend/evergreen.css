@@ -1,0 +1,110 @@
+@font-face {
+  font-family: Fraunces;
+  src: url("LOCAL_FRAUNCES") format("woff2");
+  font-weight: 500 600;
+  font-display: swap;
+}
+
+:root {
+  --paper: #102015;
+  --sheet: #172a1d;
+  --ink: #f5f8ee;
+  --muted: #c0cfbf;
+  --forest: #c6f19d;
+  --fern: #24432d;
+  --line: #3e5743;
+  --display: Fraunces, Georgia, serif;
+}
+
+.stApp { background: var(--paper); color: var(--ink); }
+[data-testid="stMainBlockContainer"], .block-container {
+  max-width: 88rem;
+  padding: 4.5rem clamp(1.25rem, 4vw, 4rem) 3rem;
+}
+[data-testid="stHeader"] { background: var(--paper); }
+[data-testid="stMain"] :is(h1, h2, h3, h4) { color: var(--ink); font-family: var(--display); font-weight: 600; }
+h1 { font-size: clamp(2.4rem, 4vw, 4.5rem); line-height: 1.02; letter-spacing: -.035em; }
+p, .stCaption, [data-testid="stCaptionContainer"] { color: var(--muted); }
+::selection { background: var(--forest); color: #0b160e; }
+:is(button, a, input, textarea, summary, [role="tab"], [role="combobox"]):focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 3px;
+}
+
+[data-testid="stSidebar"] { background: #0d1b12; border-right: 1px solid var(--line); }
+[data-testid="stSidebar"] .brand, .field-wordmark {
+  color: var(--forest);
+  font: 600 2.25rem/1 var(--display);
+  letter-spacing: -.04em;
+}
+.brand span, .field-wordmark span { color: #8dbd76; }
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .4rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label { min-height: 2.25rem; }
+div.stButton > button, div.stDownloadButton > button, div.stFormSubmitButton > button {
+  min-height: 2.75rem;
+  border-radius: .5rem;
+  font-weight: 600;
+}
+button[kind="primary"]:not(:disabled),
+button[kind="primary"]:not(:disabled):hover { background: var(--forest); border-color: var(--forest); color: #0b160e; }
+button[kind="primary"] p { color: inherit; }
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border-color: var(--line);
+  border-radius: .75rem;
+  background: var(--sheet);
+}
+[data-testid="stExpander"] details { border-color: var(--line); border-radius: .5rem; }
+[data-testid="stTabs"] [role="tablist"] { overflow-x: auto; }
+[data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+[data-testid="stMetricValue"] > div { overflow-wrap: anywhere; white-space: normal; }
+[data-testid="stAlertContainer"][kind="info"], [data-baseweb="notification"][kind="info"] {
+  background: #1d3927;
+  color: var(--ink);
+}
+
+.hero, .calc-hero {
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  background: var(--sheet);
+  border-radius: .75rem;
+}
+.hero p, .calc-hero p { max-width: 65ch; }
+.page-kicker, .calc-kicker, .eyebrow { display: none; }
+.card, .calc-mini, .calc-live {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.card .label, .calc-mini-label, .calc-live-label { color: var(--muted); font-weight: 600; }
+.card .value, .calc-live-value, .calc-mini-value {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.125rem, 2vw, 2rem);
+  line-height: 1.2;
+  margin: .5rem 0;
+}
+.card .green, .calc-live-note { color: var(--muted); font-size: .875rem; }
+.st-key-dashboard_metrics .metric-card {
+  display: grid;
+  align-content: start;
+  min-height: 8.5rem;
+}
+.st-key-dashboard_shortcuts { margin-block: .875rem 1.25rem; }
+.st-key-dashboard_shortcuts button { background: transparent; }
+.calc-live { background: var(--fern); padding: 1.5rem; margin-bottom: .875rem; }
+.calc-live-value { font-size: clamp(2rem, 4vw, 3.5rem); }
+.calc-live-value, .card .value { color: var(--forest); }
+.calc-section-label { font-family: var(--display); font-size: 1.375rem; }
+.tag { color: var(--forest); font-size: .875rem; font-weight: 600; }
+
+@media (max-width: 760px) {
+  [data-testid="stMainBlockContainer"], .block-container { padding: 3.5rem 1rem 2rem; }
+  [data-testid="stHorizontalBlock"] { flex-wrap: wrap; gap: .75rem; }
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 100%; flex-basis: 100%; }
+  :is(.st-key-dashboard_metrics, .st-key-progress_metrics) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    min-width: calc(50% - .375rem);
+    flex: 1 1 calc(50% - .375rem);
+  }
+  .st-key-dashboard_metrics .metric-card { min-height: 7.5rem; padding: .75rem; }
+}

@@ -5,19 +5,14 @@ India-specific household factors are applied to those categories.
 """
 from pathlib import Path
 import math
-import pandas as pd
+from backend.services.factor_catalogue import catalogue_version, load_catalogue
 
 ROOT=Path(__file__).resolve().parents[2]
 FACTOR_PATH=ROOT/"dataset"/"emission_factors.csv"
 FOOD_FACTOR_PATH=ROOT/"dataset"/"food_emission_factors.csv"
-FACTOR_VERSION="CEA23-24-IPCC06-OWID18-v1"
 
 def load_factors():
-    factors=pd.read_csv(FACTOR_PATH).fillna("")
-    food=pd.read_csv(FOOD_FACTOR_PATH).fillna("")
-    if factors["factor_id"].duplicated().any() or food["food_key"].duplicated().any():
-        raise ValueError("Emission factor identifiers must be unique")
-    return factors,food
+    return load_catalogue(FACTOR_PATH,FOOD_FACTOR_PATH)
 
 def _nonnegative(value,label):
     try: number=float(value)
@@ -25,13 +20,13 @@ def _nonnegative(value,label):
     if not math.isfinite(number) or number<0: raise ValueError(f"{label} must be a finite, non-negative number")
     return number
 
-def calculate_footprint(inputs):
+def calculate_footprint(inputs, *, factor_tables=None):
     """Return annual kg CO2e estimates plus non-GHG water/waste indicators.
 
     Inputs: monthly litres petrol/diesel, monthly electricity kWh, weekly kg
     per food group, per-person water litres/day, and weekly waste kg by stream.
     """
-    factors,food_factors=load_factors()
+    factors,food_factors=factor_tables if factor_tables is not None else load_factors()
     indexed=factors.set_index("factor_id")
     def factor(fid): return float(indexed.loc[fid,"factor_value"])
     petrol_l=_nonnegative(inputs.get("petrol_l_month",0),"Petrol litres per month")*12
@@ -62,8 +57,63 @@ def calculate_footprint(inputs):
         "water_litres_year":round(water_l_year,1),
         "waste_kg_year":waste_kg_year,
         "transport_factor_kg_co2_per_litre":{"petrol":round(petrol_kg_l,4),"diesel":round(diesel_kg_l,4)},
-        "factor_version":FACTOR_VERSION,
+        "factor_version":catalogue_version((factors,food_factors)),
     }
 
 def source_summary():
     return load_factors()
+
+def input_coverage(record):
+    """Return reported emission categories, using positive amounts for legacy snapshots."""
+    snapshot=record.get("input_snapshot") or {}
+    fields=snapshot.get("reported_fields")
+    if isinstance(fields,list):
+        return tuple(category for category, included in (
+            ("Transportation", "petrol" in fields or "diesel" in fields),
+            ("Electricity", "electricity" in fields),
+            ("Food", any(isinstance(field,str) and field.startswith("food_") for field in fields)),
+        ) if included)
+    transport=snapshot.get("transport") or {}
+    food=snapshot.get("food_kg_week") or {}
+    coverage=[]
+    try:
+        if float(transport.get("petrol_l_month",0) or 0)+float(transport.get("diesel_l_month",0) or 0)>0:
+            coverage.append("Transportation")
+        if float(snapshot.get("electricity_kwh_month",0) or 0)>0:
+            coverage.append("Electricity")
+        if sum(float(amount or 0) for amount in food.values())>0:
+            coverage.append("Food")
+    except (AttributeError,TypeError,ValueError):
+        return None
+    return tuple(coverage)
+
+
+def comparison_difference(record, reference):
+    """Return reasons these saved totals cannot form a like-for-like trend."""
+    reasons=[]
+    if not record.get("factor_version") or record.get("factor_version")!=reference.get("factor_version"):
+        reasons.append(f"factor set differs ({record.get('factor_version')} vs {reference.get('factor_version')})")
+    snapshots=[item.get("input_snapshot") or {} for item in (record,reference)]
+    if any(not isinstance(snapshot,dict) or snapshot.get("schema_version")!=1 for snapshot in snapshots):
+        return "; ".join([*reasons,"saved input details are missing or use an older format"])
+    coverage=[input_coverage(item) for item in (record,reference)]
+    if None in coverage:
+        reasons.append("saved input details could not be read")
+    elif coverage[0]!=coverage[1]:
+        before,after=(", ".join(categories) or "none" for categories in coverage)
+        reasons.append(f"reported categories differ ({before} vs {after})")
+    else:
+        fields=[snapshot.get("reported_fields") for snapshot in snapshots]
+        if (fields[0] is None)!=(fields[1] is None):
+            reasons.append("only one estimate distinguishes blank inputs from zero")
+        elif all(isinstance(value,list) for value in fields):
+            emissions=[
+                {field for field in names if isinstance(field,str) and
+                 (field in {"petrol","diesel","electricity"} or field.startswith("food_"))}
+                for names in fields
+            ]
+            if emissions[0]!=emissions[1]:
+                reasons.append("reported emissions inputs differ within the same categories")
+        elif fields[0] is not None or fields[1] is not None:
+            reasons.append("saved input details could not be read")
+    return "; ".join(reasons)

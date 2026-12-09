@@ -1,7 +1,21 @@
-scenario_id,commute,commute_km,commute_days,electricity,diet,water_usage,food_waste,shopping_habit,segregation,expected_action_ids
-commuter_car,Petrol / diesel car,16,5,220,Mixed diet,Moderate,Low,Monthly,Sometimes,TR01|TR02|TR03|TR04|TR05
-high_energy_home,Work from home,0,0,420,Mixed diet,Moderate,Low,Monthly,Sometimes,EL01|EL02|EL03|EL04|EL05|EL06
-water_conscious,Public transport,8,5,180,Vegetarian,High,Low,Monthly,Always,WA01|WA02|WA03|WA04|WA05
-food_waste_profile,Public transport,6,4,200,Mixed diet,Moderate,Often,Weekly,Sometimes,FO01|FO02|FO03|FO04|FO05|FO06
-low_waste_shopper,Public transport,5,4,190,Vegetarian,Low,Low,Weekly,Always,WM01|WM02|WM03|WM04|WM05|SH01|SH02|SH03|SH04|SH05
-frequent_buyer,,0,0,0,,Low,Rarely,Very often,Always,SH01|SH02|SH03|SH04|SH05
+"scenario_id","commute","commute_km","commute_days","electricity","diet","water_usage","food_waste","shopping_habit","segregation","expected_action_ids","composting_possible","public_transport_available","shops_in_person","unsuitable_action_ids","ac","short_trips_suitable","planning_appliance_purchase","has_outdoor_cleaning","has_plants","planning_fixture_replacement","segregation_service_available","refill_access","has_e_waste","planning_purchase","scenario_notes"
+"commuter_car","Petrol / diesel car","16","5","220","Mixed diet","Moderate","Low","Monthly","Sometimes","TR01|TR02|TR03|TR04|TR05","","","","","","","","","","","","","","",""
+"high_energy_home","Work from home","0","0","420","Mixed diet","Moderate","Low","Monthly","Sometimes","EL01|EL02|EL03|EL04|EL05|EL06","","","","","","","","","","","","","","",""
+"water_conscious","Public transport","8","5","180","Vegetarian","High","Low","Monthly","Always","WA01|WA02|WA03|WA04|WA05","","","","","","","","","","","","","","",""
+"food_waste_profile","Public transport","6","4","200","Mixed diet","Moderate","Often","Weekly","Sometimes","FO01|FO02|FO03|FO04|FO05|FO06","","","","","","","","","","","","","","",""
+"low_waste_shopper","Public transport","5","4","190","Vegetarian","Low","Low","Weekly","Always","WM01|WM02|WM03|WM04|WM05|SH01|SH02|SH03|SH04|SH05","","","","","","","","","","","","","","",""
+"frequent_buyer","","0","0","0","","Low","Rarely","Very often","Always","SH01|SH02|SH03|SH04|SH05","","","","","","","","","","","","","","",""
+"private_commute_no_transit","Petrol / diesel car","28","5","0","","Low","Rarely","Rarely","Always","TR03|TR04|TR05","no","no","no","","","","","","","","","","","",""
+"short_private_commute","Two-wheeler","2","4","0","","Low","Rarely","Rarely","Always","TR02|TR03|TR04|TR05","no","yes","yes","","","","","","","","","","","",""
+"vegan_food_waste","Walk or cycle","3","4","55","Vegan","Low","Often","Rarely","Always","FO03|FO04|FO06","no","no","yes","FO01|FO05|TR01|TR03|TR04|TR05","Rarely","","","","","","","","","",""
+"mixed_diet_no_food_waste","Work from home","0","0","80","Mixed diet","Moderate","Rarely","Monthly","Always","FO01|FO02|EL01|EL06","no","no","yes","FO03|FO04|FO05|FO06|TR01|TR02","Rarely","no","","","","","","","","",""
+"shared_flat_no_replacements","Public transport","12","5","320","Vegetarian","Moderate","Rarely","Monthly","Sometimes","EL01|EL05|EL06","no","yes","no","EL03|EL04|WA05|WM02|EL02","Rarely","no","no","","","no","","","","","The flat already has LED bulbs throughout. No bulb replacement is needed."
+"high_ac_use","Work from home","0","0","610","Mixed diet","Moderate","Low","Monthly","Sometimes","EL01|EL04|EL05|EL06","no","no","yes","TR01|TR02|EL03","Most days","no","no","","","","","","","",""
+"water_no_garden","Work from home","0","0","80","Vegetarian","High","Rarely","Rarely","Always","WA02","no","no","no","WA03|WA04|WA05|WM02|WA01","Rarely","no","","no","no","no","","","","","The household recently checked all taps and toilets and found no leaks."
+"water_garden","Walk or cycle","2","4","100","Vegetarian","High","Rarely","Monthly","Always","WA01|WA02|WA03|WA04","no","no","yes","TR01|WA05","Rarely","yes","","yes","yes","no","","","","",""
+"segregation_without_service","Public transport","9","4","100","Vegetarian","Moderate","Often","Monthly","Not yet","FO03|FO04|FO05|FO06|WM04","yes","yes","no","WM01|WM02|WM03","Rarely","","","","","","no","no","","",""
+"campus_refill_access","Walk or cycle","1","5","65","Vegetarian","High","Rarely","Weekly","Not yet","WM01|WM03|WM04|WA02","no","no","no","TR01|WM02|WM05","Rarely","yes","","","","","yes","yes","no","",""
+"online_shopper_no_planned_purchase","Work from home","0","0","110","Mixed diet","Moderate","Low","Very often","Always","SH01|SH02|SH04|SH05","no","no","no","TR01|TR02|WM02|SH03","Rarely","no","","","","","","","","no",""
+"e_waste_disposal","Public transport","10","3","110","Vegetarian","Moderate","Low","Monthly","Not yet","WM01|WM04|WM05","no","yes","no","WM02|WM03","Rarely","","","","","","yes","no","yes","",""
+"long_commute_no_safe_short_route","Petrol / diesel car","40","5","160","Mixed diet","Low","Rarely","Rarely","Always","TR01|TR03|TR04|TR05","no","yes","yes","TR02","Rarely","no","","","","","","","","",""
+"no_commute_unknown_availability","Work from home","0","0","65","Vegetarian","Low","Rarely","Rarely","Always","EL01|EL05|EL06|WA02|WM04","","","","TR01|TR02|TR03|EL04|FO01","Rarely","","","","","","","","","",""

@@ -1,11 +1,10 @@
 import streamlit as st
 import logging
 from frontend.styles import load_styles, initialize_state, DEFAULT_PROFILE
-from frontend.pages import home, dashboard, calculator, recommendations, progress, questionnaire, profile, auth
+from frontend.pages import dashboard, calculator, recommendations, progress, questionnaire, profile, auth
 from database.schema import initialize_database
 
 PAGES = {
-    "Home": home.render,
     "Dashboard": dashboard.render,
     "Questionnaire": questionnaire.render,
     "Recommendations": recommendations.render,
@@ -36,6 +35,8 @@ def run_app():
         st.session_state.nav=pending
     try:
         requested_page=st.query_params.get("page")
+        if requested_page=="Home":
+            requested_page="Dashboard"
         if requested_page in PAGES:
             st.session_state.page=requested_page
             st.session_state.nav=requested_page
@@ -43,15 +44,16 @@ def run_app():
             del st.query_params["page"]
     except Exception:
         logging.exception("Could not resolve landing-page navigation")
-    if st.session_state.page=="Home":
-        st.markdown("<style>[data-testid='stSidebar']{display:none!important}[data-testid='stHeader']{background:transparent!important}</style>",unsafe_allow_html=True)
     with st.sidebar:
         st.markdown('<div class="brand">evergreen<span>.</span></div>', unsafe_allow_html=True)
         st.caption("Sustainable living platform")
+        st.link_button("Evergreen landing page", "http://127.0.0.1:8503/")
         pages = list(PAGES)
         current = st.session_state.get("page", "Dashboard")
         if current not in PAGES:
             current = "Dashboard"
+        if "nav" in st.session_state and st.session_state.nav not in PAGES:
+            st.session_state.nav=current
         nav_options = {"index": pages.index(current)} if "nav" not in st.session_state else {}
         page = st.radio("Navigation", pages, label_visibility="collapsed", key="nav", **nav_options)
         st.session_state.page = page
@@ -64,6 +66,13 @@ def run_app():
         else:
             st.button("Create account / sign in", use_container_width=True, on_click=_go_to_account)
     try:
+        # Keep the current account's draft values when their widgets disappear.
+        prefixes=(f"profile_{st.session_state.user_id}_",f"calc_{st.session_state.user_id}_")
+        for key in list(st.session_state.keys()):
+            if (page!="Questionnaire" and key.startswith(prefixes[0])) or (
+                page!="Carbon footprint" and key.startswith(prefixes[1])
+            ):
+                st.session_state[key]=st.session_state[key]
         PAGES[page]()
     except Exception:
         logging.exception("Page rendering failed: %s", page)
@@ -77,8 +86,8 @@ def _sign_out():
     for key in list(st.session_state.keys()):
         if key.startswith("db_") or key in {"latest_response_id","latest_footprint_record_id","questionnaire_saved"}:
             st.session_state.pop(key,None)
-    st.session_state.page="Home"
-    st.session_state.nav="Home"
+    st.session_state.page="Dashboard"
+    st.session_state.nav="Dashboard"
 
 def _go_to_account():
     st.session_state.page="Login / Register"

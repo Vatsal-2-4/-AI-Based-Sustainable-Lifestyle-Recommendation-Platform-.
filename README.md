@@ -144,13 +144,19 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-### 4. Start the app
+### 4. Start the landing page and app
 
-```bash
-python -m streamlit run app.py
+Run these in separate terminals from the project directory:
+
+```powershell
+python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-Open the local URL printed by Streamlit, usually `http://localhost:8501`. Stop the app with `Ctrl+C` in the terminal. The database schema is initialized automatically. To initialize it separately:
+```powershell
+python -m http.server 8503 --bind 127.0.0.1 --directory landing
+```
+
+Open [the public landing page](http://127.0.0.1:8503/). Its main action opens the separate [Streamlit dashboard](http://127.0.0.1:8502/). Stop either server with `Ctrl+C` in its terminal. Streamlit initializes the database automatically. To initialize it separately:
 
 ```bash
 python -m database.init_db
@@ -176,7 +182,7 @@ Sources:
 - [OWID food emissions dataset](https://ourworldindata.org/grapher/ghg-per-kg-poore?tab=table)
 - [Poore & Nemecek, Science (2018)](https://doi.org/10.1126/science.aaq0216)
 
-The total adds transport combustion CO₂, grid-electricity CO₂, and food life-cycle CO₂e. These factors have different system boundaries, and food factors are global rather than India-specific. The total is therefore partial. Monthly and weekly inputs are annualized; a saved estimate is a snapshot of entered habits, not emissions measured over the year. Zero means no amount was reported, not that an activity has no impact.
+The total adds transport combustion CO₂, grid-electricity CO₂, and food life-cycle CO₂e. These factors have different system boundaries, and food factors are global rather than India-specific. The total is therefore partial. Monthly and weekly inputs are annualized from entered habits. In new estimates, leave an input blank to skip it and enter zero to report zero activity. Older estimates treated zero as unreported.
 
 ## Recommendation model
 
@@ -199,7 +205,7 @@ Category fit is a hand-set heuristic based on profile fields such as commute mod
 
 - User profile responses, footprint estimates, recommendations, and goals are stored in the local SQLite file. The application has no cloud database or remote API for these records.
 - The JSON export contains the current account's application records. The SQLite download is a separate backup database containing only that account's records; both omit password credentials.
-- There is no automated restore workflow yet. Keep downloaded backups somewhere safe; the built-in app does not upload or sync them.
+- Restore a JSON export or SQLite account backup from **Profile → Restore account data**. Sign in with the email used to create the backup. Preview shows new records and duplicates before you confirm. Existing account details, credentials, and duplicate records keep their current values. Each confirmed restore commits as one transaction.
 - **Reset demo data** is visible for the built-in demo profile. It deletes that profile's saved questionnaire answers, estimates, recommendations, and goals after confirmation, while retaining the demo profile itself.
 - The Profile page also offers account deletion. This permanently removes that account and its linked records.
 - Local account passwords are stored as salted PBKDF2 hashes. This prototype has no password recovery, login throttling, or production-grade deployment security.
@@ -215,6 +221,14 @@ Category fit is a hand-set heuristic based on profile fields such as commute mod
 - Qualitative action tiers do not equal measured environmental savings. The app does not currently provide a validated sustainability score.
 
 ## Classroom demo walkthrough
+
+For a seeded session with two comparable estimates and a sample goal, run:
+
+```bash
+python -m streamlit run demo_app.py
+```
+
+The demo uses a temporary database and displays a banner identifying the sample data. Open Dashboard or Progress to see the estimates. Start the regular app to demonstrate the first-use journey from an empty account.
 
 A 5–7 minute demo can use the built-in demo profile without creating an account:
 
@@ -242,7 +256,28 @@ Evaluate the recommender on the small labeled scenarios:
 python -m ml.evaluate_recommender
 ```
 
-This prints Precision@5, Recall@5, NDCG@5, and catalogue coverage. These results only describe the provided manual scenarios; they are not evidence of broad real-world recommendation quality. Calculation changes should also be checked against independent hand calculations and the factor sources.
+This prints per-scenario rankings, macro averages, catalogue coverage, and action IDs flagged by the audit. The 20 manually labeled profiles include 12 with explicit unsuitable actions. The rules-only baseline uses the same eligibility, category, effort, impact, and cost rules as the current ranker. Removing text similarity isolates the contribution of TF-IDF.
+
+| Metric | TF-IDF | Rules only |
+|---|---:|---:|
+| Precision@5 | 0.620 | 0.600 |
+| Recall@5 | 0.755 | 0.732 |
+| NDCG@5 | 0.711 | 0.708 |
+| Catalogue coverage@5 | 90.6% | 96.9% |
+| Lists with a labeled unsuitable action | 2/12 | 2/12 |
+| Lists with an unconfirmed prerequisite | 14/20 | 15/20 |
+| Lists containing multiple actions from a tracked theme | 7/20 | 8/20 |
+
+Both rankers suggested LED lighting for a flat already using LEDs and leak repairs for a household that had just checked for leaks. Neither condition is represented in the ranking inputs. Both suggested composting for the sparse profile with unknown compost access. In the short private commute scenario, both returned four variations on reducing solo vehicle trips. Multiple actions in a theme can be useful alternatives, so the repetition flag identifies lists to review.
+
+The labels describe these synthetic profiles. They cover selected constraints and potential overlaps. They do not establish user preferences or population performance.
+
+For an independent calculation reference, 100 kWh/month × 12 × 0.727 kg CO₂/kWh gives 872.4 kg CO₂/year using the bundled electricity factor.
+
+New estimates retain the factor rows used for the calculation. Open **Emission factors and sources** on the dashboard to see the archived values and scope. The CSV summary includes those saved details when available.
+
+
+For a usability review, ask consenting participants to save an estimate, explain which categories it covers, and save an action. Try the journey at phone, tablet, and laptop widths, then repeat with keyboard navigation. Record completion, points of confusion, device width, focus order, contrast issues, and any change made in response. Use the table alternative to confirm the chart values are available as text.
 
 ## Academic alignment
 

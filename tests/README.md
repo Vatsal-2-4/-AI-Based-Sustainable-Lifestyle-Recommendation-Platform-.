@@ -1,5 +1,7 @@
 # Tests
 
+The account journey test uses Streamlit AppTest and a temporary SQLite database. It covers account creation, profile and estimate saves, draft resume, goal progress, sign-out and sign-in, account isolation, legacy estimates, and JSON/SQLite restore. On Windows, AppTest needs local socket access for its event loop.
+
 Run the application smoke and unit tests from the project root:
 
 ```bash

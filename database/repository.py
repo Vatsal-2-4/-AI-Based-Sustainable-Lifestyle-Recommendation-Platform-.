@@ -93,7 +93,7 @@ def update_user(user_id, *, email=None, display_name=None):
     except sqlite3.IntegrityError as exc:
         raise ValueError("Email is already in use") from exc
 
-def save_lifestyle_response(user_id, response):
+def save_lifestyle_response(user_id, response, *, display_name=None):
     required = ("city","commute_mode","commute_km_day","commute_days_week","diet_pattern","housing_type","monthly_budget_inr","electricity_kwh_month","ac_usage","waste_segregation")
     missing = [key for key in required if key not in response]
     if missing: raise ValueError("Missing questionnaire fields: " + ", ".join(missing))
@@ -110,6 +110,13 @@ def save_lifestyle_response(user_id, response):
     try: prefs_json = json.dumps(prefs, allow_nan=False)
     except (TypeError, ValueError) as exc: raise ValueError("Preferences must be JSON-compatible") from exc
     with get_connection() as db:
+        if display_name is not None:
+            updated = db.execute(
+                "UPDATE users SET display_name=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
+                (_valid_text(display_name,"Display name",120),int(user_id)),
+            )
+            if updated.rowcount!=1:
+                raise ValueError("User not found")
         cursor = db.execute("""INSERT INTO lifestyle_questionnaire_responses
           (user_id,city,commute_mode,commute_km_day,commute_days_week,diet_pattern,housing_type,monthly_budget_inr,electricity_kwh_month,ac_usage,waste_segregation,preferences_json)
           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (int(user_id),row["city"],row["commute_mode"],row["commute_km_day"],row["commute_days_week"],row["diet_pattern"],row["housing_type"],row["monthly_budget_inr"],row["electricity_kwh_month"],row["ac_usage"],row["waste_segregation"],prefs_json))
@@ -117,11 +124,11 @@ def save_lifestyle_response(user_id, response):
 
 def get_latest_lifestyle_response(user_id):
     with get_connection() as db:
-        row = db.execute("SELECT * FROM lifestyle_questionnaire_responses WHERE user_id=? ORDER BY response_id DESC LIMIT 1", (int(user_id),)).fetchone()
+        row = db.execute("SELECT * FROM lifestyle_questionnaire_responses WHERE user_id=? ORDER BY created_at DESC,response_id DESC LIMIT 1", (int(user_id),)).fetchone()
         if not row: return None
         result = dict(row); result["preferences"] = json.loads(result.pop("preferences_json")); return result
 
-def create_footprint_record(user_id, total_kg_co2e, category_breakdown, *, response_id=None, factor_version="demo-v1", is_estimate=True, input_snapshot=None):
+def create_footprint_record(user_id, total_kg_co2e, category_breakdown, *, response_id=None, factor_version="demo-v1", is_estimate=True, input_snapshot=None, factor_catalogue=None):
     total = _number(total_kg_co2e, "Total footprint")
     if not isinstance(category_breakdown, dict) or not category_breakdown: raise ValueError("Category breakdown must be a non-empty object")
     breakdown = {str(k): _number(v, f"{k} footprint") for k,v in category_breakdown.items()}
@@ -130,17 +137,32 @@ def create_footprint_record(user_id, total_kg_co2e, category_breakdown, *, respo
     encoded = json.dumps(breakdown, allow_nan=False)
     try: snapshot_json=json.dumps(input_snapshot or {}, allow_nan=False)
     except (TypeError, ValueError) as exc: raise ValueError("Activity inputs must be JSON-compatible") from exc
+    version=_valid_text(factor_version,"Factor version",40)
     with get_connection() as db:
         if response_id is not None:
             own_response=db.execute("SELECT 1 FROM lifestyle_questionnaire_responses WHERE response_id=? AND user_id=?",(int(response_id),int(user_id))).fetchone()
             if not own_response: raise ValueError("Lifestyle response not found for this user")
-        cur = db.execute("INSERT INTO carbon_footprint_records(user_id,response_id,total_kg_co2e,category_breakdown_json,input_snapshot_json,factor_version,is_estimate) VALUES(?,?,?,?,?,?,?)", (int(user_id),response_id,total,encoded,snapshot_json,_valid_text(factor_version,"Factor version",40),int(bool(is_estimate))))
+        if factor_catalogue is not None:
+            catalogue_json=json.dumps(factor_catalogue,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
+            db.execute("INSERT INTO footprint_factor_versions(factor_version,catalogue_json) VALUES(?,?) ON CONFLICT DO NOTHING",
+                       (version,catalogue_json))
+            saved=db.execute("SELECT catalogue_json FROM footprint_factor_versions WHERE factor_version=?",(version,)).fetchone()
+            if saved["catalogue_json"]!=catalogue_json:
+                raise ValueError("Factor version already refers to a different catalogue")
+        cur = db.execute("INSERT INTO carbon_footprint_records(user_id,response_id,total_kg_co2e,category_breakdown_json,input_snapshot_json,factor_version,is_estimate) VALUES(?,?,?,?,?,?,?)", (int(user_id),response_id,total,encoded,snapshot_json,version,int(bool(is_estimate))))
         return cur.lastrowid
+
+
+def list_factor_versions():
+    with get_connection() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT factor_version, recorded_at FROM footprint_factor_versions ORDER BY recorded_at DESC, factor_version"
+        )]
 
 def get_footprint_records(user_id, limit=20):
     limit = int(_number(limit,"Limit",1,500))
     with get_connection() as db:
-        rows = db.execute("SELECT * FROM carbon_footprint_records WHERE user_id=? ORDER BY record_id DESC LIMIT ?", (int(user_id),limit)).fetchall()
+        rows = db.execute("SELECT * FROM carbon_footprint_records WHERE user_id=? ORDER BY created_at DESC,record_id DESC LIMIT ?", (int(user_id),limit)).fetchall()
         result=[]
         for row in rows:
             item=dict(row); item["category_breakdown"] = json.loads(item.pop("category_breakdown_json")); item["input_snapshot"] = json.loads(item.pop("input_snapshot_json", "{}")); result.append(item)
@@ -149,6 +171,7 @@ def get_footprint_records(user_id, limit=20):
 def export_user_data(user_id):
     """Return user-owned records as a JSON-serializable export bundle."""
     with get_connection() as db:
+        db.execute("BEGIN")
         user=db.execute("SELECT email,display_name,created_at FROM users WHERE user_id=?",(int(user_id),)).fetchone()
         if not user: raise ValueError("Account not found")
         responses=[dict(r) for r in db.execute("SELECT * FROM lifestyle_questionnaire_responses WHERE user_id=? ORDER BY response_id",(int(user_id),)).fetchall()]
@@ -166,7 +189,10 @@ def export_user_data(user_id):
                 recommendation["estimated_saving_kg_co2e"]=None
                 recommendation["saving_estimate_available"]=False
         progress=[dict(r) for r in db.execute("SELECT * FROM user_progress WHERE user_id=? ORDER BY progress_id",(int(user_id),)).fetchall()]
-    return {"account":dict(user),"lifestyle_responses":responses,"footprint_estimates":footprints,"recommendations":recommendations,"goals":progress}
+        factor_versions=[dict(r) for r in db.execute("""SELECT * FROM footprint_factor_versions WHERE factor_version IN
+            (SELECT factor_version FROM carbon_footprint_records WHERE user_id=?)""",(int(user_id),))]
+        feedback=_read_action_feedback(db,user_id)
+    return {"format_version":1,"account":dict(user),"lifestyle_responses":responses,"footprint_estimates":footprints,"recommendations":recommendations,"goals":progress,"action_feedback":feedback,"factor_versions":factor_versions}
 
 def backup_user_database(user_id):
     """Create a portable SQLite backup containing only this user's records."""
@@ -174,10 +200,13 @@ def backup_user_database(user_id):
         ("users","SELECT user_id,email,display_name,created_at,updated_at FROM users WHERE user_id=?"),
         ("lifestyle_questionnaire_responses","SELECT * FROM lifestyle_questionnaire_responses WHERE user_id=? ORDER BY response_id"),
         ("carbon_footprint_records","SELECT * FROM carbon_footprint_records WHERE user_id=? ORDER BY record_id"),
+        ("footprint_factor_versions","SELECT * FROM footprint_factor_versions WHERE factor_version IN (SELECT factor_version FROM carbon_footprint_records WHERE user_id=?)"),
         ("ai_recommendations","SELECT * FROM ai_recommendations WHERE user_id=? ORDER BY recommendation_id"),
         ("user_progress","SELECT * FROM user_progress WHERE user_id=? ORDER BY progress_id"),
+        ("action_feedback","SELECT * FROM action_feedback WHERE user_id=? ORDER BY action_id"),
     )
     with get_connection() as source, tempfile.TemporaryDirectory(prefix="evergreen-backup-") as temp_dir:
+        source.execute("BEGIN")
         backup_path=Path(temp_dir)/"account-backup.sqlite3"
         backup=sqlite3.connect(backup_path)
         try:
@@ -204,7 +233,7 @@ def reset_demo_data(user_id):
         if not user or user["email"].lower()!="demo@example.local":
             raise ValueError("Reset is available only for the built-in demo profile")
         deleted={}
-        for table in ("user_progress","ai_recommendations","carbon_footprint_records","lifestyle_questionnaire_responses"):
+        for table in ("action_feedback","user_progress","ai_recommendations","carbon_footprint_records","lifestyle_questionnaire_responses"):
             cursor=db.execute(f"DELETE FROM {table} WHERE user_id=?",(int(user_id),))
             deleted[table]=cursor.rowcount
         return deleted
@@ -216,21 +245,26 @@ def delete_user(user_id):
         if cursor.rowcount==0: raise ValueError("Account not found")
 
 def save_recommendation(user_id, recommendation, record_id=None):
+    with get_connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        return _save_recommendation(db,user_id,recommendation,record_id)
+
+
+def _save_recommendation(db,user_id,recommendation,record_id):
     fields={"action_key":_valid_text(recommendation["action_key"],"Action key",100),"category":_valid_text(recommendation["category"],"Category",80),"title":_valid_text(recommendation["title"],"Title",240),"explanation":str(recommendation.get("explanation", "")),"saving":_number(recommendation.get("estimated_saving_kg_co2e",0),"Estimated saving"),"cost":recommendation.get("estimated_cost_inr"),"difficulty":int(_number(recommendation.get("difficulty",1),"Difficulty",1,5)),"score":_number(recommendation.get("relevance_score",0),"Relevance score",0,1),"rank":int(_number(recommendation.get("rank_position",1),"Rank",1))}
     if fields["cost"] is not None: fields["cost"]=_number(fields["cost"],"Estimated cost")
-    with get_connection() as db:
-        if record_id is not None:
-            own_record=db.execute("SELECT 1 FROM carbon_footprint_records WHERE record_id=? AND user_id=?",(int(record_id),int(user_id))).fetchone()
-            if not own_record: raise ValueError("Footprint record not found for this user")
-        if record_id is None:
-            existing=db.execute("SELECT recommendation_id FROM ai_recommendations WHERE user_id=? AND action_key=? AND record_id IS NULL",(int(user_id),fields["action_key"])).fetchone()
-            if existing:
-                db.execute("UPDATE ai_recommendations SET category=?,title=?,explanation=?,estimated_saving_kg_co2e=?,estimated_cost_inr=?,difficulty=?,relevance_score=?,rank_position=? WHERE recommendation_id=?",(fields["category"],fields["title"],fields["explanation"],fields["saving"],fields["cost"],fields["difficulty"],fields["score"],fields["rank"],existing["recommendation_id"]))
-                return existing["recommendation_id"]
-        db.execute("""INSERT INTO ai_recommendations(user_id,record_id,action_key,category,title,explanation,estimated_saving_kg_co2e,estimated_cost_inr,difficulty,relevance_score,rank_position)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,action_key,record_id) DO UPDATE SET title=excluded.title,explanation=excluded.explanation,estimated_saving_kg_co2e=excluded.estimated_saving_kg_co2e,estimated_cost_inr=excluded.estimated_cost_inr,difficulty=excluded.difficulty,relevance_score=excluded.relevance_score,rank_position=excluded.rank_position RETURNING recommendation_id""", (int(user_id),record_id,fields["action_key"],fields["category"],fields["title"],fields["explanation"],fields["saving"],fields["cost"],fields["difficulty"],fields["score"],fields["rank"]))
-        row=db.execute("SELECT recommendation_id FROM ai_recommendations WHERE user_id=? AND action_key=? AND record_id IS ?",(int(user_id),fields["action_key"],record_id)).fetchone()
-        return row["recommendation_id"]
+    if record_id is not None:
+        own_record=db.execute("SELECT 1 FROM carbon_footprint_records WHERE record_id=? AND user_id=?",(int(record_id),int(user_id))).fetchone()
+        if not own_record: raise ValueError("Footprint record not found for this user")
+    if record_id is None:
+        existing=db.execute("SELECT recommendation_id FROM ai_recommendations WHERE user_id=? AND action_key=? AND record_id IS NULL",(int(user_id),fields["action_key"])).fetchone()
+        if existing:
+            db.execute("UPDATE ai_recommendations SET category=?,title=?,explanation=?,estimated_saving_kg_co2e=?,estimated_cost_inr=?,difficulty=?,relevance_score=?,rank_position=? WHERE recommendation_id=?",(fields["category"],fields["title"],fields["explanation"],fields["saving"],fields["cost"],fields["difficulty"],fields["score"],fields["rank"],existing["recommendation_id"]))
+            return existing["recommendation_id"]
+    db.execute("""INSERT INTO ai_recommendations(user_id,record_id,action_key,category,title,explanation,estimated_saving_kg_co2e,estimated_cost_inr,difficulty,relevance_score,rank_position)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,action_key,record_id) DO UPDATE SET title=excluded.title,explanation=excluded.explanation,estimated_saving_kg_co2e=excluded.estimated_saving_kg_co2e,estimated_cost_inr=excluded.estimated_cost_inr,difficulty=excluded.difficulty,relevance_score=excluded.relevance_score,rank_position=excluded.rank_position RETURNING recommendation_id""", (int(user_id),record_id,fields["action_key"],fields["category"],fields["title"],fields["explanation"],fields["saving"],fields["cost"],fields["difficulty"],fields["score"],fields["rank"]))
+    row=db.execute("SELECT recommendation_id FROM ai_recommendations WHERE user_id=? AND action_key=? AND record_id IS ?",(int(user_id),fields["action_key"],record_id)).fetchone()
+    return row["recommendation_id"]
 
 def get_recommendations(user_id, limit=100):
     limit=int(_number(limit,"Limit",1,500))
@@ -246,11 +280,39 @@ def update_recommendation_status(user_id, recommendation_id, status):
 def create_progress(user_id, title, category, recommendation_id=None):
     title=_valid_text(title,"Goal title",240); category=_valid_text(category,"Category",80)
     with get_connection() as db:
+        db.execute("BEGIN IMMEDIATE")
         if recommendation_id is not None:
-            own=db.execute("SELECT 1 FROM ai_recommendations WHERE recommendation_id=? AND user_id=?",(int(recommendation_id),int(user_id))).fetchone()
+            own=db.execute("SELECT action_key FROM ai_recommendations WHERE recommendation_id=? AND user_id=?",(int(recommendation_id),int(user_id))).fetchone()
             if not own: raise ValueError("Recommendation not found for this user")
+            existing=_find_action_goal(db,user_id,own["action_key"])
+            if existing:
+                return existing["progress_id"]
         cur=db.execute("INSERT INTO user_progress(user_id,recommendation_id,goal_title,category) VALUES(?,?,?,?)",(int(user_id),recommendation_id,title,category))
         return cur.lastrowid
+
+
+def _find_action_goal(db,user_id,action_key):
+    return db.execute("""SELECT p.*, r.action_key FROM user_progress p
+        JOIN ai_recommendations r ON r.recommendation_id=p.recommendation_id AND r.user_id=p.user_id
+        WHERE p.user_id=? AND r.action_key=? ORDER BY p.progress_id LIMIT 1""",
+        (int(user_id),action_key)).fetchone()
+
+
+def save_recommendation_goal(user_id,recommendation,record_id=None):
+    """Save a recommendation and its goal together, or return the existing goal."""
+    action_key=_valid_text(recommendation["action_key"],"Action key",100)
+    with get_connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        existing=_find_action_goal(db,user_id,action_key)
+        if existing:
+            return dict(existing)
+        recommendation_id=_save_recommendation(db,user_id,recommendation,record_id)
+        db.execute("UPDATE ai_recommendations SET status='saved' WHERE user_id=? AND recommendation_id=?",
+                   (int(user_id),recommendation_id))
+        db.execute("""INSERT INTO user_progress(user_id,recommendation_id,goal_title,category)
+                      SELECT user_id,recommendation_id,title,category FROM ai_recommendations
+                      WHERE user_id=? AND recommendation_id=?""",(int(user_id),recommendation_id))
+        return dict(_find_action_goal(db,user_id,action_key))
 
 def get_progress(user_id):
     with get_connection() as db:
@@ -279,3 +341,31 @@ def delete_progress(user_id, progress_id):
     with get_connection() as db:
         cur=db.execute("DELETE FROM user_progress WHERE progress_id=? AND user_id=?",(int(progress_id),int(user_id)))
         if cur.rowcount==0: raise ValueError("Progress goal not found")
+
+
+def save_goal_plan(user_id, progress_id, target_date, notes):
+    with get_connection() as db:
+        cursor=db.execute(
+            "UPDATE user_progress SET target_date=?, notes=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND progress_id=?",
+            (target_date.isoformat() if target_date else None, _valid_text(notes,"Notes",1000) if notes.strip() else "", user_id, progress_id),
+        )
+        if cursor.rowcount!=1:
+            raise ValueError("Progress goal not found")
+
+
+def get_action_feedback(user_id):
+    with get_connection() as db:
+        return _read_action_feedback(db,user_id)
+
+
+def _read_action_feedback(db,user_id):
+    return {row["action_id"]: {"preference":row["preference"],"hidden":bool(row["hidden"])}
+            for row in db.execute("SELECT action_id, preference, hidden FROM action_feedback WHERE user_id=?", (user_id,))}
+
+
+def save_action_feedback(user_id, action_id, preference, hidden):
+    with get_connection() as db:
+        db.execute("""INSERT INTO action_feedback(user_id, action_id, preference, hidden)
+                    VALUES(?,?,?,?) ON CONFLICT(user_id, action_id) DO UPDATE
+                    SET preference=excluded.preference, hidden=excluded.hidden""",
+                   (user_id, action_id, preference, int(hidden)))
