@@ -146,7 +146,13 @@ python -m pip install -r requirements.txt
 
 ### 4. Start the landing page and app
 
-Run these in separate terminals from the project directory:
+Start both services together from the project directory:
+
+```powershell
+python run_evergreen.py
+```
+
+Use the Python interpreter from your virtual environment if it is not activated. If you prefer to start each service separately, use these commands in separate terminals:
 
 ```powershell
 python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8502
