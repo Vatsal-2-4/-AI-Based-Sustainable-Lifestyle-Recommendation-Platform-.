@@ -44,7 +44,7 @@ nav a:hover, .scroll-cue:hover { text-decoration: underline; text-underline-offs
     animation: moss-drift 3.6s cubic-bezier(.2,.65,.3,1) both;
   }
   .float-ready .specimen img {
-    animation: moss-drift 3.6s cubic-bezier(.2,.65,.3,1) both, moss-float 5.6s ease-in-out 3.6s infinite;
+    animation: moss-drift 1s cubic-bezier(.2,.65,.3,1) both, moss-float 4.2s ease-in-out infinite;
   }
   .float-ready.float-paused .specimen img { animation-play-state: running, paused; }
   .button, .outline { transition: background-color 180ms ease, border-color 180ms ease; }
@@ -61,13 +61,12 @@ nav a:hover, .scroll-cue:hover { text-decoration: underline; text-underline-offs
   }
 }
 @keyframes moss-drift {
-  0% { transform: translateY(1.25rem) rotate(-2deg) scale(.96); opacity: .68; }
-  44% { transform: translateY(-.65rem) rotate(.75deg) scale(1.01); opacity: 1; }
+  0% { transform: scale(.97); opacity: .8; }
   100% { transform: none; opacity: 1; }
 }
 @keyframes moss-float {
   0%, 100% { translate: 0 0; rotate: 0deg; }
-  50% { translate: 0 -1rem; rotate: 1.25deg; }
+  50% { translate: 0 clamp(-2.4rem, -4.5vw, -1.25rem); rotate: 3deg; }
 }
 @keyframes canopy-light {
   0%, 100% { opacity: 0; transform: scale(.9); }
